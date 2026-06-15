@@ -15,6 +15,6 @@ class GameObject {
         this.y += this.vy * secondsPassed;
     }
 
-    draw() {
+    draw(camera) {
     }
 }

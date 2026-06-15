@@ -1,5 +1,5 @@
 class Player extends GameObject {
-    constructor(ctx, x, y, width, height, canvasWidth, canvasHeight) {
+    constructor(ctx, x, y, width, height, worldWidth, worldHeight) {
         super(ctx, x, y, width, height);
 
         this.speed = 300;
@@ -10,8 +10,8 @@ class Player extends GameObject {
             d: false
         };
 
-        this.canvasWidth = canvasWidth;
-        this.canvasHeight = canvasHeight;
+        this.worldWidth = worldWidth;
+        this.worldHeight = worldHeight;
 
         this.initInput();
     }
@@ -44,23 +44,22 @@ class Player extends GameObject {
         this.x += this.vx * secondsPassed;
         this.y += this.vy * secondsPassed;
 
-        if (this.isOutOfScreen()) {
-            this.x = this.canvasWidth - this.width;
-            this.y = this.canvasHeight - this.height;
-        }
+        //player inside the world bounds
+        if (this.x < 0) this.x = 0;
+        if (this.x + this.width > this.worldWidth) this.x = this.worldWidth - this.width;
+        if (this.y < 0) this.y = 0;
+        if (this.y + this.height > this.worldHeight) this.y = this.worldHeight - this.height;
     }
 
-    isOutOfScreen() {
-        return this.x < 0 || this.x + this.width > this.canvasWidth ||
-            this.y < 0 || this.y + this.height > this.canvasHeight;
-    }
+    draw(camera) {
+        const screenX = this.x - camera.x;
+        const screenY = this.y - camera.y;
 
-    draw() {
         this.ctx.fillStyle = '#38bdf8';
         
         //player body
         this.ctx.beginPath();
-        this.ctx.arc(this.x + this.width / 2, this.y + this.height / 2, this.width / 2, 0, Math.PI * 2);
+        this.ctx.arc(screenX + this.width / 2, screenY + this.height / 2, this.width / 2, 0, Math.PI * 2);
         this.ctx.fill();
     }
 }
