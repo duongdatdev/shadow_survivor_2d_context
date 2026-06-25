@@ -13,6 +13,10 @@ class Player extends GameObject {
         this.worldWidth = worldWidth;
         this.worldHeight = worldHeight;
 
+        //health
+        this.maxHp = 100;
+        this.hp = this.maxHp;
+
         this.initInput();
     }
 
@@ -61,5 +65,22 @@ class Player extends GameObject {
         this.ctx.beginPath();
         this.ctx.arc(screenX + this.width / 2, screenY + this.height / 2, this.width / 2, 0, Math.PI * 2);
         this.ctx.fill();
+
+        //draw health bar
+        const hpPercentage = this.hp / this.maxHp;
+        const barWidth = this.width;
+        const barHeight = 5;
+        //position above player
+        const barY = screenY - 10;
+
+        //background bar
+        //gray
+        this.ctx.fillStyle = '#4b5563';
+        this.ctx.fillRect(screenX, barY, barWidth, barHeight);
+
+        //health bar
+        //green
+        this.ctx.fillStyle = '#10b981';
+        this.ctx.fillRect(screenX, barY, barWidth * hpPercentage, barHeight);
     }
 }
