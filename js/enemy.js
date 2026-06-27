@@ -1,12 +1,23 @@
 class Enemy extends GameObject {
-    constructor(ctx, x, y, width, height, player) {
-        super(ctx, x, y, width, height);
-        this.player = player;
+    constructor() {
+        super(null, 0, 0, 30, 30);
+        this.player = null;
         //enemy speed
         this.speed = 150;
         
         //health
         this.maxHp = 20;
+        this.hp = this.maxHp;
+        this.active = false;
+    }
+
+    init(ctx, x, y, width, height, player) {
+        this.ctx = ctx;
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = height;
+        this.player = player;
         this.hp = this.maxHp;
         this.active = true;
     }
@@ -51,5 +62,15 @@ class Enemy extends GameObject {
         //health bar
         this.ctx.fillStyle = '#ef4444';
         this.ctx.fillRect(screenX, barY, barWidth * hpPercentage, barHeight);
+    }
+
+    takeDamage(damage) {
+        if (!this.active || this.hp <= 0) return;
+        this.hp = Math.max(0, this.hp - damage);
+        this.emit("damaged", this, damage);
+        if (this.hp <= 0) {
+            this.active = false;
+            this.emit("death", this);
+        }
     }
 }

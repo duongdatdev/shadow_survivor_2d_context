@@ -37,13 +37,22 @@ class Player extends GameObject {
     }
 
     update(secondsPassed) {
-        this.vx = 0;
-        this.vy = 0;
+        let moveX = 0;
+        let moveY = 0;
 
-        if (this.keys.w) this.vy = -this.speed;
-        if (this.keys.s) this.vy = this.speed;
-        if (this.keys.a) this.vx = -this.speed;
-        if (this.keys.d) this.vx = this.speed;
+        if (this.keys.w) moveY = -1;
+        if (this.keys.s) moveY = 1;
+        if (this.keys.a) moveX = -1;
+        if (this.keys.d) moveX = 1;
+
+        if (moveX !== 0 || moveY !== 0) {
+            const length = Math.sqrt(moveX * moveX + moveY * moveY);
+            this.vx = (moveX / length) * this.speed;
+            this.vy = (moveY / length) * this.speed;
+        } else {
+            this.vx = 0;
+            this.vy = 0;
+        }
 
         this.x += this.vx * secondsPassed;
         this.y += this.vy * secondsPassed;
@@ -82,5 +91,18 @@ class Player extends GameObject {
         //green
         this.ctx.fillStyle = '#10b981';
         this.ctx.fillRect(screenX, barY, barWidth * hpPercentage, barHeight);
+    }
+
+    takeDamage(damage) {
+        if (this.hp <= 0) return;
+        this.hp = Math.max(0, this.hp - damage);
+        this.emit("damaged", this, damage);
+        if (this.hp <= 0) {
+            this.emit("death", this);
+        }
+    }
+
+    attack(targetX, targetY) {
+        this.emit("attack", this, targetX, targetY);
     }
 }

@@ -16,16 +16,19 @@ class Game {
             y: 0
         };
 
-        this.decorations = [];
-
         //enemies
         this.enemies = [];
         this.enemySpawnTimer = 0;
         //spawn enemy every 2 seconds
-        this.enemySpawnInterval = 2; 
+        this.enemySpawnInterval = 2;
 
         //bullets
         this.bullets = [];
+
+        //bullet pool
+        this.bulletPool = new ObjectPool(Bullet);
+        //enemy pool
+        this.enemyPool = new ObjectPool(Enemy);
 
         //setup input for shooting
         this.canvas.addEventListener('mousedown', (e) => this.shoot(e));
@@ -34,21 +37,30 @@ class Game {
     init() {
         const playerWidth = 40;
         const playerHeight = 40;
-        
+
         //player start position
         const startX = (this.worldWidth - playerWidth) / 2;
         const startY = (this.worldHeight - playerHeight) / 2;
         this.player = new Player(this.context, startX, startY, playerWidth, playerHeight, this.worldWidth, this.worldHeight);
 
-        //generate decoration
-        for (let i = 0; i < 60; i++) {
-            this.decorations.push({
-                x: Math.random() * (this.worldWidth - 100) + 50,
-                y: Math.random() * (this.worldHeight - 100) + 50,
-                radius: Math.random() * 15 + 10,
-                color: ['#f43f5e', '#a855f7', '#10b981', '#fbbf24', '#ec4899'][Math.floor(Math.random() * 5)]
-            });
-        }
+        //listen for player events
+        this.player.on('attack', (player, targetX, targetY) => {
+            const startX = player.x + player.width / 2;
+            const startY = player.y + player.height / 2;
+
+            const bullet = this.bulletPool.get();
+            bullet.init(this.context, startX, startY, targetX, targetY);
+            this.bullets.push(bullet);
+        });
+
+        this.player.on('death', (player) => {
+            //simple game over reset
+            player.hp = player.maxHp;
+            this.enemies.forEach(enemy => this.enemyPool.release(enemy));
+            this.bullets.forEach(bullet => this.bulletPool.release(bullet));
+            this.enemies = [];
+            this.bullets = [];
+        });
 
         window.requestAnimationFrame((timeStamp) => this.gameLoop(timeStamp));
     }
@@ -86,16 +98,20 @@ class Game {
         this.checkCollisions();
 
         //remove inactive entities
-        this.bullets = this.bullets.filter(bullet => bullet.active);
-        this.enemies = this.enemies.filter(enemy => enemy.active);
-
-        //check game over
-        if (this.player.hp <= 0) {
-            //simple game over reset for now
-            this.player.hp = this.player.maxHp;
-            this.enemies = [];
-            this.bullets = [];
-        }
+        this.bullets = this.bullets.filter(bullet => {
+            if (!bullet.active) {
+                this.bulletPool.release(bullet);
+                return false;
+            }
+            return true;
+        });
+        this.enemies = this.enemies.filter(enemy => {
+            if (!enemy.active) {
+                this.enemyPool.release(enemy);
+                return false;
+            }
+            return true;
+        });
 
         //center camera on player
         const targetCameraX = this.player.x + this.player.width / 2 - this.canvas.width / 2;
@@ -108,6 +124,30 @@ class Game {
 
     draw() {
         this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+        //draw background grid
+        const gridSize = 100;
+        this.context.strokeStyle = '#250c3e';
+        this.context.lineWidth = 1;
+        const startGridX = Math.floor(this.camera.x / gridSize) * gridSize;
+        const endGridX = Math.min(this.worldWidth, this.camera.x + this.canvas.width);
+        const startGridY = Math.floor(this.camera.y / gridSize) * gridSize;
+        const endGridY = Math.min(this.worldHeight, this.camera.y + this.canvas.height);
+
+        for (let x = startGridX; x <= endGridX; x += gridSize) {
+            const screenX = x - this.camera.x;
+            this.context.beginPath();
+            this.context.moveTo(screenX, 0);
+            this.context.lineTo(screenX, this.canvas.height);
+            this.context.stroke();
+        }
+        for (let y = startGridY; y <= endGridY; y += gridSize) {
+            const screenY = y - this.camera.y;
+            this.context.beginPath();
+            this.context.moveTo(0, screenY);
+            this.context.lineTo(this.canvas.width, screenY);
+            this.context.stroke();
+        }
 
         //draw world boundary border
         const borderScreenX = 0 - this.camera.x;
@@ -137,11 +177,7 @@ class Game {
         const targetX = mouseX + this.camera.x;
         const targetY = mouseY + this.camera.y;
 
-        //bullet spawns at player center
-        const startX = this.player.x + this.player.width / 2;
-        const startY = this.player.y + this.player.height / 2;
-
-        this.bullets.push(new Bullet(this.context, startX, startY, targetX, targetY));
+        this.player.attack(targetX, targetY);
     }
 
     checkCollisions() {
@@ -156,10 +192,7 @@ class Game {
 
                 if (this.isColliding(bullet, enemy)) {
                     bullet.active = false;
-                    enemy.hp -= bullet.damage;
-                    if (enemy.hp <= 0) {
-                        enemy.active = false;
-                    }
+                    enemy.takeDamage(bullet.damage);
                     //bullet can only hit one enemy
                     break;
                 }
@@ -173,7 +206,7 @@ class Game {
 
             if (this.isColliding(enemy, this.player)) {
                 //player takes damage
-                this.player.hp -= 10;
+                this.player.takeDamage(10);
                 //destroy enemy on touch to avoid continuous damage for now
                 enemy.active = false;
             }
@@ -182,9 +215,9 @@ class Game {
 
     isColliding(rect1, rect2) {
         return rect1.x < rect2.x + rect2.width &&
-               rect1.x + rect1.width > rect2.x &&
-               rect1.y < rect2.y + rect2.height &&
-               rect1.y + rect1.height > rect2.y;
+            rect1.x + rect1.width > rect2.x &&
+            rect1.y < rect2.y + rect2.height &&
+            rect1.y + rect1.height > rect2.y;
     }
 
     spawnEnemy() {
@@ -199,7 +232,7 @@ class Game {
         if (edge === 0) {
             x = this.camera.x + Math.random() * this.canvas.width;
             y = this.camera.y - enemyHeight;
-        } else if (edge === 1) { 
+        } else if (edge === 1) {
             x = this.camera.x + this.canvas.width;
             y = this.camera.y + Math.random() * this.canvas.height;
         } else if (edge === 2) {
@@ -214,6 +247,11 @@ class Game {
         x = Math.max(0, Math.min(x, this.worldWidth - enemyWidth));
         y = Math.max(0, Math.min(y, this.worldHeight - enemyHeight));
 
-        this.enemies.push(new Enemy(this.context, x, y, enemyWidth, enemyHeight, this.player));
+        const enemy = this.enemyPool.get();
+        enemy.init(this.context, x, y, enemyWidth, enemyHeight, this.player);
+        
+        enemy.events = {};
+        
+        this.enemies.push(enemy);
     }
 }

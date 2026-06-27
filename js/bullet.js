@@ -1,15 +1,23 @@
 class Bullet extends GameObject {
-    constructor(ctx, x, y, targetX, targetY) {
+    constructor() {
         //bullet width and height: 10
-        super(ctx, x, y, 10, 10);
+        super(null, 0, 0, 10, 10);
         this.speed = 500;
         this.damage = 10;
-        this.active = true;
+        this.active = false;
         
         //bullet lifespan
         this.lifeTimer = 0;
         //3 seconds
         this.maxLife = 3;
+    }
+
+    init(ctx, x, y, targetX, targetY) {
+        this.ctx = ctx;
+        this.x = x;
+        this.y = y;
+        this.active = true;
+        this.lifeTimer = 0;
 
         //Calculate direction
         const dx = targetX - this.x;
